@@ -1,13 +1,13 @@
 {
-  "originHash" : "c8f0e827269012f2f73a05ffdc1d0918b99e548110e59a95f775c1fc7293d2ca",
+  "originHash" : "dee0ae73ab27a7e92d50f445eae1c34abc3a87724b1162592dbd54f8bf249940",
   "pins" : [
     {
       "identity" : "protect",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PeteRichardson/Protect",
       "state" : {
-        "revision" : "94ad424b4e99ff6ce4717239208c032958d140c8",
-        "version" : "2.0.0"
+        "revision" : "7d1c1a9accc441babb6ff4fd4addf8538aabda5a",
+        "version" : "2.1.0"
       }
     },
     {
