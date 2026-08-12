@@ -5,12 +5,11 @@
 //  Created by Peter Richardson on 7/1/25.
 //
 
-import Foundation
-import ArgumentParser
 import AppKit
+import ArgumentParser
 import CamviewCore
+import Foundation
 import Protect
-
 
 /// Snapshot-specific failures. `ConfigError` is the only error type otherwise in reach
 /// here, and it comes from SimpleConfig and renders as "Unable to load config: …" — which
@@ -52,54 +51,56 @@ struct Snapshot: AsyncParsableCommand {
         abstract: "Capture a snapshot of a camera's current view",
         discussion: """
 
-Where the image goes depends on how you invoke it:
+            Where the image goes depends on how you invoke it:
 
-  camview snapshot Backyard                drawn inline in the terminal
-  camview snapshot Backyard > shot.jpg     raw JPEG bytes, a usable file
-  camview snapshot -c Backyard             copied to the clipboard
+              camview snapshot Backyard                drawn inline in the terminal
+              camview snapshot Backyard > shot.jpg     raw JPEG bytes, a usable file
+              camview snapshot -c Backyard             copied to the clipboard
 
-Inline drawing uses the iTerm inline-image protocol, not Kitty's, and only some
-terminals implement it. iTerm2, Warp and WezTerm are recognised by name; Ghostty
-and WezTerm are also recognised from TERM, which is what catches their forks.
+            Inline drawing uses the iTerm inline-image protocol, not Kitty's, and only some
+            terminals implement it. iTerm2, Warp and WezTerm are recognised by name; Ghostty
+            and WezTerm are also recognised from TERM, which is what catches their forks.
 
-Anywhere else camview refuses and tells you how to proceed, rather than printing
-half a megabyte of base64 at you. Pass --inline to override that if you know
-your terminal can draw it.
+            Anywhere else camview refuses and tells you how to proceed, rather than printing
+            half a megabyte of base64 at you. Pass --inline to override that if you know
+            your terminal can draw it.
 
-This captures a single still frame, not a video stream.
-""",
+            This captures a single still frame, not a video stream.
+            """,
     )
-    
+
     /// Required: there is no camera name that is right for everyone, and the previous
     /// default was simply one of the author's own cameras. Omitting it now prints usage
     /// rather than failing against a camera the user has never heard of.
     @Argument(help: "Name of camera to snapshot")
     var camera: String
-    
-    @Flag(name: [.customShort("c"), .customLong("clipboard")], help: "copy to clipboard instead of terminal")
+
+    @Flag(
+        name: [.customShort("c"), .customLong("clipboard")],
+        help: "copy to clipboard instead of terminal")
     var sendToClipboard: Bool = false
 
     /// Only relaxes the capability check; it does not override the `isatty` branch, so a
     /// redirect still writes raw JPEG bytes and cannot be turned into an escape sequence.
     @Flag(help: "draw inline even if this terminal isn't recognised as supporting it")
     var inline: Bool = false
-    
+
     func showImageInITerm2(data: Data) {
         // Base64-encode the image
         let base64 = data.base64EncodedString()
-        
+
         // iTerm2 escape sequence format for inline images
-        let esc = "\u{1b}" // Escape character
+        let esc = "\u{1b}"  // Escape character
         let osc = "]"
         let st = "\\"
-        
+
         let header = "\(esc)\(osc)1337;File=inline=1;width=auto;height=auto;preserveAspectRatio=1:"
         let footer = "\(esc)\(st)"
 
         // Print the sequence to the terminal
         print("\(header)\(base64)\(footer)")
     }
-    
+
     /// Where the fetched bytes are headed, decided before anything is fetched.
     private enum Destination {
         case clipboard
@@ -134,7 +135,7 @@ This captures a single still frame, not a video stream.
         // it's the problem they have to fix either way.
         let destination = try resolveDestination(environment: ProcessInfo.processInfo.environment)
 
-        let protect = ProtectService(host: config.host, apiKey: config.apiKey)
+        let protect = try ProtectService(host: config.host, apiKey: config.apiKey)
         // `with:` is Protect's high-quality switch, and it is inert: getSnapshot accepts
         // the Bool and never reads it, so the request URL is the same either way. camview
         // used to expose it as `--high-quality`, which promised a full-resolution still it
@@ -162,4 +163,3 @@ This captures a single still frame, not a video stream.
         }
     }
 }
-

@@ -31,7 +31,7 @@ struct ContentView: View {
         .task {
             do {
                 let config = try Configuration()
-                let protect = ProtectService(host: config.host, apiKey: config.apiKey)
+                let protect = try await ProtectService(host: config.host, apiKey: config.apiKey)
                 cameras = try await protect.cameras()
             } catch {
                 errorText = String(describing: error)

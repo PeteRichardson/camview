@@ -5,9 +5,9 @@
 //  Created by Peter Richardson on 7/1/25.
 //
 
-import Foundation
 import ArgumentParser
 import CamviewCore
+import Foundation
 import Protect
 import SimpleConfig
 
@@ -34,7 +34,7 @@ struct Show: AsyncParsableCommand {
     func run() async throws {
         let config = try Configuration()
 
-        let protect = ProtectService(host: config.host, apiKey: config.apiKey)
+        let protect = try ProtectService(host: config.host, apiKey: config.apiKey)
 
         // Get list of viewports
         let viewports = try await protect.viewports()

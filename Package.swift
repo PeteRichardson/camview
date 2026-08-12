@@ -18,12 +18,15 @@ let package = Package(
         // Pinned to tags rather than `branch: "main"`. Both of these repos have moved
         // ahead of what camview was building via Package.resolved, so a branch pin would
         // silently change behaviour on the next resolve.
-        .package(url: "https://github.com/PeteRichardson/Protect", .upToNextMinor(from: "1.0.0")),
+        .package(url: "https://github.com/PeteRichardson/Protect", .upToNextMinor(from: "2.0.0")),
         // 3.1.0 is a floor, not a preference: it is the release where `ConfigStorable`
         // gained `Sendable`, which is what lets `configItems` be a file-scope `let` under
         // the Swift 6 language mode below. Anything older and CamviewCore does not compile.
-        .package(url: "https://github.com/PeteRichardson/SimpleConfig", .upToNextMinor(from: "3.1.0")),
-        .package(url: "https://github.com/apple/swift-argument-parser.git", .upToNextMajor(from: "1.5.1")),
+        .package(
+            url: "https://github.com/PeteRichardson/SimpleConfig", .upToNextMinor(from: "3.1.0")),
+        .package(
+            url: "https://github.com/apple/swift-argument-parser.git", .upToNextMajor(from: "1.5.1")
+        ),
     ],
     targets: [
         // Shared by the camview CLI and the camgui app. Deliberately free of any

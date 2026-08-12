@@ -5,9 +5,9 @@
 //  Created by Peter Richardson on 7/1/25.
 //
 
-import Foundation
 import ArgumentParser
 import CamviewCore
+import Foundation
 import OSLog
 import Protect
 
@@ -73,7 +73,7 @@ struct List: AsyncParsableCommand {
 
         let config = try Configuration()
 
-        let protect = ProtectService(host: config.host, apiKey: config.apiKey)
+        let protect = try ProtectService(host: config.host, apiKey: config.apiKey)
 
         switch object {
         case .liveviews:
