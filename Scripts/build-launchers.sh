@@ -112,6 +112,50 @@ for view in "${VIEWS[@]}"; do
     mkdir -p "$app/Contents/MacOS"
     cp "$BIN" "$exe"
     strip -x "$exe"
+
+    # Give this copy its own Mach-O UUID (LC_UUID).
+    #
+    # Every copy comes from one `cp` of one binary, so all N carry the identical LC_UUID the
+    # linker wrote. macOS keys its Local Network privacy cache on that UUID, so the N bundles
+    # collapse onto whichever one the system saw first: launch driveway180 and `nehelper`
+    # looks up `local.mybundle.deck`, finds deck already approved, and answers "allowed" --
+    # for deck. driveway180 is never prompted for and never approved, so its own connection
+    # to the console is refused with "Local network prohibited". The button does nothing, and
+    # no dialog ever appears to explain why. Confirmed in the log as:
+    #
+    #     nehelper: Got message for: deck (TEAMID.local.mybundle.deck PID <driveway180's pid>)
+    #     camview:  path (unsatisfied (Local network prohibited))
+    #
+    # Whichever bundle wins the cache works, which is why some buttons worked and some did
+    # not. `TEAMID` there is literal: these are ad-hoc signed and have no team, so the UUID
+    # is the only thing left that tells the bundles apart.
+    #
+    # The UUID is derived from $view, not random, so it is the same on every rebuild. That
+    # matters: a changed UUID re-prompts, so a random one would ask for all N approvals again
+    # after every build. The cost is that the UUID no longer matches a dSYM -- irrelevant for
+    # a stripped launcher that ships no debug symbols.
+    #
+    # Must come before codesign, which hashes these bytes.
+    python3 - "$exe" "$view" <<'PATCH_UUID' || { echo "   ❌ could not set LC_UUID for $view" >&2; exit 1; }
+import hashlib, struct, sys
+path, seed = sys.argv[1], sys.argv[2]
+data = bytearray(open(path, "rb").read())
+(magic,) = struct.unpack_from("<I", data, 0)
+if magic != 0xFEEDFACF:
+    sys.exit(f"{path}: not a thin 64-bit Mach-O (magic {magic:#x})")
+(ncmds,) = struct.unpack_from("<I", data, 16)
+offset = 32
+for _ in range(ncmds):
+    cmd, cmdsize = struct.unpack_from("<II", data, offset)
+    if cmd == 0x1B:  # LC_UUID
+        data[offset + 8 : offset + 24] = hashlib.sha256(seed.encode()).digest()[:16]
+        open(path, "wb").write(data)
+        break
+    offset += cmdsize
+else:
+    sys.exit(f"{path}: no LC_UUID load command")
+PATCH_UUID
+
     sed "s/REPLACEME/$view/g" "$TEMPLATE" > "$app/Contents/Info.plist"
 
     # Re-sign as a bundle. The copied executable arrives carrying the linker's ad-hoc

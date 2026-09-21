@@ -38,36 +38,66 @@ let camview = FileManager.default
     .homeDirectoryForCurrentUser
     .appendingPathComponent("bin/camview")
 
-let process = Process()
-process.executableURL = camview
-process.arguments = ["show", target]
-process.standardOutput = nil
-process.standardError = nil
-process.standardInput = nil
+/// How long to wait before the one retry below. Long enough to cover the time it takes to
+/// read a permission dialog and click Allow; short enough that a button naming a liveview
+/// that doesn't exist still gives up promptly.
+let retryDelay: TimeInterval = 5
 
-do {
-    log.log("> \(camview.path, privacy: .public) show \(target, privacy: .public)")
-    try process.run()
+/// Runs `camview show <target>` once. Returns its exit status, or nil if camview never
+/// started at all.
+func runCamview() -> Int32? {
+    let process = Process()
+    process.executableURL = camview
+    process.arguments = ["show", target]
+    process.standardOutput = nil
+    process.standardError = nil
+    process.standardInput = nil
 
-    // Wait, so the three outcomes are distinguishable in Console.app. Previously the log
-    // recorded only that camview had been *started*, which reads identically whether the
-    // viewport switched or the liveview name doesn't exist — the case a dead button
-    // actually produces.
-    //
-    // This used to return immediately so the button would "feel instant". It still does:
-    // the launcher has no UI and no Dock icon, so waiting delays nothing a user can see,
-    // only this process's own exit.
-    process.waitUntilExit()
+    do {
+        log.log("> \(camview.path, privacy: .public) show \(target, privacy: .public)")
+        try process.run()
 
-    if process.terminationStatus != 0 {
+        // Wait, so the three outcomes are distinguishable in Console.app. Previously the log
+        // recorded only that camview had been *started*, which reads identically whether the
+        // viewport switched or the liveview name doesn't exist — the case a dead button
+        // actually produces.
+        //
+        // This used to return immediately so the button would "feel instant". It still does:
+        // the launcher has no UI and no Dock icon, so waiting delays nothing a user can see,
+        // only this process's own exit.
+        process.waitUntilExit()
+        return process.terminationStatus
+    } catch {
+        // Distinct from a non-zero status: camview never started at all, usually because
+        // ~/bin/camview isn't installed.
         log.error(
-            "camview show \(target, privacy: .public) failed (exit \(process.terminationStatus, privacy: .public)). Is '\(target, privacy: .public)' a liveview name? Try: camview list liveviews"
+            "Failed to launch \(camview.path, privacy: .public): \(error.localizedDescription, privacy: .public)"
+        )
+        return nil
+    }
+}
+
+if let status = runCamview(), status != 0 {
+    // Try once more. The failure this exists for is macOS Local Network privacy: the first
+    // time a bundle asks to reach the console, macOS puts a dialog on screen and refuses the
+    // connection *while it waits for an answer*. camview makes one request and exits in
+    // about 130ms, long before anyone can click Allow, so without this the button that
+    // raised the dialog is also the one press guaranteed to do nothing.
+    //
+    // A long-lived app would never notice — it would see the policy change and reconnect.
+    // This launcher has no second chance unless it makes one.
+    //
+    // It costs a doomed button one extra round trip. That is the cheaper mistake: a button
+    // naming a liveview that doesn't exist is a typo in VIEWS, fixed once, and the log below
+    // still names it.
+    log.log(
+        "camview show \(target, privacy: .public) failed (exit \(status, privacy: .public)); retrying in \(retryDelay, privacy: .public)s"
+    )
+    Thread.sleep(forTimeInterval: retryDelay)
+
+    if let retryStatus = runCamview(), retryStatus != 0 {
+        log.error(
+            "camview show \(target, privacy: .public) failed again (exit \(retryStatus, privacy: .public)). Is '\(target, privacy: .public)' a liveview name? Try: camview list liveviews. If macOS asked for Local Network permission, check System Settings > Privacy & Security > Local Network."
         )
     }
-} catch {
-    // Distinct from the above: camview never started at all, usually because ~/bin/camview
-    // isn't installed.
-    log.error(
-        "Failed to launch \(camview.path, privacy: .public): \(error.localizedDescription, privacy: .public)"
-    )
 }

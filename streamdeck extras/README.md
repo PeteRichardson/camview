@@ -15,6 +15,13 @@ They run `~/bin/camview`, so install that first:
 swift build -c release && cp .build/release/camview ~/bin/
 ```
 
+**If a button does nothing, read
+[`Sources/StreamdeckLauncher/DESIGN.md`](../Sources/StreamdeckLauncher/DESIGN.md).**  It
+explains macOS Local Network permission — the reason some buttons work and some silently
+don't — and it has a step-by-step debugging guide.  Note also that the script builds into
+`apps/` here, but the Stream Deck runs whatever you copied to `~/bin/apps`; nothing keeps
+those two in sync for you.
+
 
 ### Details
 Camview was written to help switch liveviews on a Unifi Protect Viewport, and I wanted to switch views by pushing buttons on an Elgato StreamDeck.
@@ -28,10 +35,12 @@ You can use Automator.app to wrap a command line in a macOS app.   It's easy and
 There is **one** launcher binary, not one per liveview.  `Sources/StreamdeckLauncher/main.swift` reads its own executable name from `argv[0]` and passes that to `camview show`:
 
 ```swift
-let target = URL(fileURLWithPath: CommandLine.arguments[0])
-    .deletingPathExtension()
-    .lastPathComponent
+let target = URL(fileURLWithPath: CommandLine.arguments[0]).lastPathComponent
 ```
+
+There is no `deletingPathExtension()` here, and this snippet used to show one.  The copies
+have no extension, so stripping one only ever removed a real part of the name — a liveview
+called `Deck.2` arrived at `camview` as `Deck`.
 
 `camview show` matches liveview names case-insensitively, so a copy named `driveway180` selects the `Driveway180` liveview with no lookup table to keep in sync.  `Scripts/build-launchers.sh` builds that binary once and copies it to each name in its `VIEWS` list.
 
